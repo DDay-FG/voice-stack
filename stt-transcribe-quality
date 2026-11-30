@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+VOICE_QUALITY_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+exec "$VOICE_QUALITY_ROOT/.venv-quality/bin/python" "$VOICE_QUALITY_ROOT/transcribeQuality.py" "$@"

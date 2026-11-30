@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Hermes STT command wrapper.
+# Hermes calls:  stt-transcribe {input_path} --language {language} --model {model}
+# It runs local full-precision Nemotron by default and prints only transcription
+# to stdout. --fast posts to the warm Parakeet/Whisper service instead.
+set -euo pipefail
+
+[ -n "${1:-}" ] || { printf '\n'; exit 0; }
+
+# Finished recordings use the current high-accuracy offline model by default.
+# Pass --fast to use the warm Parakeet dictation service.
+USE_FAST=0
+for arg in "$@"; do [ "$arg" != "--fast" ] || USE_FAST=1; done
+if [ "$USE_FAST" -eq 0 ]; then
+  SCRIPT_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+  exec "$SCRIPT_ROOT/stt-transcribe-quality" "$@" --text --speculative
+fi
+
+INPUT="${1:-}"; shift || true
+LANG=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --language) LANG="${2:-}"; shift 2 || shift ;;
+    --language=*) LANG="${1#*=}"; shift ;;
+    *) shift ;;
+  esac
+done
+
+[ -n "$INPUT" ] || { echo "" ; exit 0; }
+
+SCRIPT_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+VOICE_STACK_DIR="${VOICE_STACK_DIR:-$SCRIPT_ROOT}"
+STT="${VOICE_STT_URL:-http://127.0.0.1:8990/transcribe}"
+VENV_PY="${VOICE_STACK_PYTHON:-$VOICE_STACK_DIR/.venv/bin/python}"
+
+RESPONSE="$(curl --silent --show-error --fail-with-body \
+  --retry 12 --retry-delay 1 --retry-max-time 30 --retry-all-errors \
+  --max-time 180 -X POST "$STT" \
+  -F "audio=@${INPUT}" ${LANG:+-F "language=${LANG}"})"
+
+printf '%s' "$RESPONSE" \
+  | "$VENV_PY" -c 'import sys,json; print(json.load(sys.stdin).get("text",""))'

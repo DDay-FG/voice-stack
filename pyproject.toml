@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=75,<82"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voice-stack"
+version = "0.1.0"
+description = "Local Apple Silicon MLX speech-to-text, text-to-speech, and speaker-aligned transcription services"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+stt = [
+  "fastapi>=0.115",
+  "mlx>=0.25",
+  "mlx-whisper>=0.4",
+  "numpy>=2.0",
+  "parakeet-mlx>=0.3",
+  "python-multipart>=0.0.20",
+  "soundfile>=0.13",
+  "uvicorn>=0.34",
+]
+tts = [
+  "fastapi>=0.115",
+  "mlx>=0.25",
+  "mlx-audio>=0.4",
+  "numpy>=2.0",
+  "pydantic>=2.0",
+  "soundfile>=0.13",
+  "uvicorn>=0.34",
+]
+quality = [
+  "huggingface-hub>=0.28",
+  "mlx>=0.25",
+  "mlx-audio>=0.6",
+  "numpy>=2.0",
+  "soundfile>=0.13",
+]
+dev = [
+  "httpx>=0.28",
+  "pytest>=8.0",
+  "ruff>=0.8",
+]
+
+[tool.setuptools]
+py-modules = [
+  "speakable",
+  "speechAlignment",
+  "stt_runtime",
+  "stt_service",
+  "transcribeQuality",
+  "tts_service",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
