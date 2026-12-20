@@ -25,6 +25,7 @@ flowchart LR
 | `stt_service.py` | FastAPI service on `:8990` exposing `/transcribe`, `/v1/audio/transcriptions`, and `/health`. Routes English to Parakeet TDT v3 and other languages to lazy-loaded Whisper large-v3-turbo. |
 | `stt_runtime.py` | Model-independent runtime controlling bounded 30-second Parakeet chunks with 5-second overlap, non-queueing busy rejection (`HTTP 429`), post-request `mx.clear_cache()`, and a memory circuit breaker. |
 | `tts_service.py` | FastAPI service on `:8991` exposing OpenAI-compatible `/v1/audio/speech` and local `/speak` with sentence-level Kokoro-82M synthesis and a single-slot `afplay` queue. |
+| `ttsStreamService.py` | Zero-framework stdlib HTTP streaming TTS server on `:8991` that synthesizes and plays Kokoro-82M clauses concurrently (`POST /speak`, `POST /stop`, `GET /health`) with loopback `Origin`/`Host` guards. |
 | `speakable.py` | Filter that strips `<think>` blocks, fenced code, markdown tables, status lines, URLs, file paths, and emoji before synthesis. |
 | `speechAlignment.py` | Chronological CTC word alignment decoupled from drifted model speaker tags, followed by maximum-overlap speaker turn assignment. |
 | `transcribeQuality.py` | Offline file transcription CLI using pinned NVIDIA Nemotron 3.5 Transcribe and Nemotron 3 Diarization revisions with quiet-boundary chunking. |
@@ -50,6 +51,16 @@ Start the STT and TTS services on loopback:
 .venv/bin/uvicorn stt_service:app --host 127.0.0.1 --port 8990
 .venv/bin/uvicorn tts_service:app --host 127.0.0.1 --port 8991
 ```
+
+For lower time-to-first-audio on longer replies, run the streaming Kokoro TTS service from its pinned environment (`requirementsTts.lock`):
+
+```sh
+uv venv --python 3.12 .venv-tts
+uv pip sync --python .venv-tts/bin/python requirementsTts.lock
+.venv-tts/bin/python ttsStreamService.py
+```
+
+`ttsStreamService.py` cuts a long opening sentence at its first clause boundary (`FIRST_PIECE_MAX_CHARS = 60`), starts playback immediately, and synthesizes later sentences while earlier ones play. It logs only text lengths and timings, rejects cross-site browser requests, and accepts `POST /stop` to interrupt queued playback.
 
 Check service health:
 
